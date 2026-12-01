@@ -294,11 +294,13 @@ fn ident(input: Cursor) -> PResult<crate::Ident> {
 
 fn ident_any(input: Cursor) -> PResult<crate::Ident> {
     let raw = input.starts_with("r#");
-    let rest = input.advance((raw as usize) << 1);
+    let keyword = input.starts_with("k#") && input.advance(2).starts_with_fn(is_ident_start);
+    let rest = input.advance(((raw || keyword) as usize) << 1);
 
     let (rest, sym) = ident_not_raw(rest)?;
 
     if !raw {
+        let sym = &input.rest[..input.len() - rest.len()];
         let ident =
             crate::Ident::_new_fallback(Ident::new_unchecked(sym, fallback::Span::call_site()));
         return Ok((rest, ident));
@@ -872,6 +874,7 @@ fn punct(input: Cursor) -> PResult<Punct> {
     if ch == '\'' {
         let (after_lifetime, _ident) = ident_any(rest)?;
         if after_lifetime.starts_with_char('\'')
+            || rest.starts_with("k#")
             || (after_lifetime.starts_with_char('#') && !rest.starts_with("r#"))
         {
             Err(Reject)
