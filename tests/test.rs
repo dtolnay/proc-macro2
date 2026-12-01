@@ -801,6 +801,16 @@ fn raw_identifier() {
 }
 
 #[test]
+fn forced_keyword() {
+    let mut tts = TokenStream::from_str("k#offset_of").unwrap().into_iter();
+    match tts.next().unwrap() {
+        TokenTree::Ident(ident) => assert_eq!("k#offset_of", ident.to_string()),
+        wrong => panic!("wrong token {:?}", wrong),
+    }
+    assert!(tts.next().is_none());
+}
+
+#[test]
 fn test_display_ident() {
     let ident = Ident::new("proc_macro", Span::call_site());
     assert_eq!(format!("{ident}"), "proc_macro");
