@@ -586,6 +586,7 @@ fn byte(input: Cursor) -> Result<Cursor, Reject> {
             Some(b'n' | b'r' | b't' | b'\\' | b'0' | b'\'' | b'"') => true,
             _ => false,
         },
+        Some(b'\'' | b'\n' | b'\r' | b'\t') => false,
         b => b.is_some(),
     };
     if !ok {
@@ -609,6 +610,7 @@ fn character(input: Cursor) -> Result<Cursor, Reject> {
             Some('n' | 'r' | 't' | '\\' | '0' | '\'' | '"') => true,
             _ => false,
         },
+        Some('\'' | '\n' | '\r' | '\t') => false,
         ch => ch.is_some(),
     };
     if !ok {
