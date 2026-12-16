@@ -626,6 +626,51 @@ fn lifetimes() {
 }
 
 #[test]
+fn reserved_prefixed_tokens() {
+    // https://github.com/dtolnay/proc-macro2/issues/534
+    // https://doc.rust-lang.org/edition-guide/rust-2021/reserved-syntax.html
+    for input in [
+        "prefix#identifier",
+        "prefix\"string\"",
+        "prefix'c'",
+        "prefix#123",
+        "prefix#",
+        "'prefix#",
+        "'prefix#lifetime",
+        "b#ident",
+        "c#ident",
+        "br'c'",
+        "c'c'",
+        "r'c'",
+        "fn#x",
+        "self#x",
+        "_#x",
+    ] {
+        if let Ok(tokens) = input.parse::<TokenStream>() {
+            panic!("should have failed to parse: {}\n{:#?}", input, tokens);
+        }
+    }
+
+    // Whitespace separates the prefix from the following token; raw
+    // identifiers and builtin literal prefixes are not reserved.
+    for input in [
+        "prefix #identifier",
+        "prefix \"string\"",
+        "prefix 'c'",
+        "r#prefix#identifier",
+        "r#prefix\"string\"",
+        "r#prefix'c'",
+        "foo!",
+        "b'c'",
+        "b\"string\"",
+        "c\"string\"",
+        "r#ident",
+    ] {
+        input.parse::<TokenStream>().unwrap();
+    }
+}
+
+#[test]
 fn roundtrip() {
     fn roundtrip(p: &str) {
         println!("parse: {}", p);
