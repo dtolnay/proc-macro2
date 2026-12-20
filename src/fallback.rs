@@ -224,24 +224,54 @@ impl Display for LexError {
 
 impl Display for TokenStream {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        // Keep the enclosing streams on a heap stack so that deeply nested
+        // groups do not overflow the call stack.
+        let mut stack = Vec::new();
+        let mut iter = self.inner.iter().enumerate();
         let mut joint = false;
-        for (i, tt) in self.inner.iter().enumerate() {
+        loop {
+            let (i, tt) = match iter.next() {
+                Some(next) => next,
+                None => match stack.pop() {
+                    Some((parent, close)) => {
+                        f.write_str(close)?;
+                        iter = parent;
+                        joint = false;
+                        continue;
+                    }
+                    None => return Ok(()),
+                },
+            };
             if i != 0 && !joint {
                 write!(f, " ")?;
             }
             joint = false;
             match tt {
-                TokenTree::Group(tt) => write!(f, "{}", tt),
-                TokenTree::Ident(tt) => write!(f, "{}", tt),
+                TokenTree::Group(tt) => {
+                    #[cfg(wrap_proc_macro)]
+                    let group = match &tt.inner {
+                        imp::Group::Fallback(group) => group,
+                        imp::Group::Compiler(_) => {
+                            write!(f, "{}", tt)?;
+                            continue;
+                        }
+                    };
+                    #[cfg(not(wrap_proc_macro))]
+                    let group = &tt.inner;
+
+                    let (open, close) = group.delimiter_strings();
+                    f.write_str(open)?;
+                    stack.push((iter, close));
+                    iter = group.stream.inner.iter().enumerate();
+                }
+                TokenTree::Ident(tt) => write!(f, "{}", tt)?,
                 TokenTree::Punct(tt) => {
                     joint = tt.spacing() == Spacing::Joint;
-                    write!(f, "{}", tt)
+                    write!(f, "{}", tt)?;
                 }
-                TokenTree::Literal(tt) => write!(f, "{}", tt),
-            }?;
+                TokenTree::Literal(tt) => write!(f, "{}", tt)?,
+            }
         }
-
-        Ok(())
     }
 }
 
@@ -754,6 +784,16 @@ impl Group {
     pub(crate) fn set_span(&mut self, span: Span) {
         self.span = span;
     }
+
+    fn delimiter_strings(&self) -> (&'static str, &'static str) {
+        match self.delimiter {
+            Delimiter::Parenthesis => ("(", ")"),
+            Delimiter::Brace if self.stream.inner.is_empty() => ("{ ", "}"),
+            Delimiter::Brace => ("{ ", " }"),
+            Delimiter::Bracket => ("[", "]"),
+            Delimiter::None => ("", ""),
+        }
+    }
 }
 
 impl Display for Group {
@@ -765,18 +805,9 @@ impl Display for Group {
     // Empty braces: { }
     // Nonempty braces: { ... }
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let (open, close) = match self.delimiter {
-            Delimiter::Parenthesis => ("(", ")"),
-            Delimiter::Brace => ("{ ", "}"),
-            Delimiter::Bracket => ("[", "]"),
-            Delimiter::None => ("", ""),
-        };
-
+        let (open, close) = self.delimiter_strings();
         f.write_str(open)?;
         Display::fmt(&self.stream, f)?;
-        if self.delimiter == Delimiter::Brace && !self.stream.inner.is_empty() {
-            f.write_str(" ")?;
-        }
         f.write_str(close)?;
 
         Ok(())
