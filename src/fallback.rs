@@ -228,9 +228,8 @@ impl Display for TokenStream {
         let mut iter = self.inner.iter().enumerate();
         let mut joint = false;
         loop {
-            let (i, tt) = match iter.next() {
-                Some(next) => next,
-                None => match stack.pop() {
+            let Some((i, tt)) = iter.next() else {
+                match stack.pop() {
                     Some((parent, close)) => {
                         f.write_str(close)?;
                         iter = parent;
@@ -238,7 +237,7 @@ impl Display for TokenStream {
                         continue;
                     }
                     None => return Ok(()),
-                },
+                }
             };
             if i != 0 && !joint {
                 write!(f, " ")?;
