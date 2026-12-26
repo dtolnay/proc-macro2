@@ -288,7 +288,14 @@ fn ident(input: Cursor) -> PResult<crate::Ident> {
     {
         Err(Reject)
     } else {
-        ident_any(input)
+        let (rest, ident) = ident_any(input)?;
+        // A prefix is an identifier immediately followed by #, ", or ' (unless
+        // it is a raw identifier), reserved since Rust 2021.
+        if !input.starts_with("r#") && matches!(rest.chars().next(), Some('#' | '"' | '\'')) {
+            Err(Reject)
+        } else {
+            Ok((rest, ident))
+        }
     }
 }
 
