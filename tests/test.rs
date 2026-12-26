@@ -502,6 +502,17 @@ fn literal_parse() {
     assert!("-1.0".parse::<Literal>().is_ok());
     assert!("-1.0f12".parse::<Literal>().is_ok());
     assert!("'a'".parse::<Literal>().is_ok());
+    assert!("'❤'".parse::<Literal>().is_ok());
+    assert!(r"'\n'".parse::<Literal>().is_ok());
+    assert!(r"'\r'".parse::<Literal>().is_ok());
+    assert!(r"'\t'".parse::<Literal>().is_ok());
+    assert!(r"'\''".parse::<Literal>().is_ok());
+    assert!(r"'\x00'".parse::<Literal>().is_ok());
+    assert!(r"b'\n'".parse::<Literal>().is_ok());
+    assert!(r"b'\r'".parse::<Literal>().is_ok());
+    assert!(r"b'\t'".parse::<Literal>().is_ok());
+    assert!(r"b'\''".parse::<Literal>().is_ok());
+    assert!(r"b'\x00'".parse::<Literal>().is_ok());
     assert!("\"\n\"".parse::<Literal>().is_ok());
     assert!("0 1".parse::<Literal>().is_err());
     assert!(" 0".parse::<Literal>().is_err());
@@ -729,6 +740,14 @@ fn fail() {
     fail("r\"\r\""); // bare carriage return in raw string
     fail("\"\\\r  \""); // backslash carriage return
     fail("'aa'aa");
+    fail("'''"); // quote in char literal
+    fail("'\r'"); // bare carriage return in char literal
+    fail("'\n'"); // bare newline in char literal
+    fail("'\t'"); // bare tab in char literal
+    fail("b'''"); // quote in byte literal
+    fail("b'\r'"); // bare carriage return in byte literal
+    fail("b'\n'"); // bare newline in byte literal
+    fail("b'\t'"); // bare tab in byte literal
     fail("br##\"\"#");
     fail("cr##\"\"#");
     fail("\"\\\n\u{85}\r\"");
