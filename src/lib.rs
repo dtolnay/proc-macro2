@@ -548,7 +548,16 @@ impl Span {
 
     /// Compares two spans to see if they're equal.
     ///
-    /// This method is semver exempt and not exposed by default.
+    /// This method is semver exempt. Enable it by passing
+    /// `--cfg procmacro2_semver_exempt` to rustc. See
+    /// [Unstable features](crate#unstable-features) for the Cargo command.
+    ///
+    /// ```
+    /// use proc_macro2::Span;
+    ///
+    /// let span = Span::call_site();
+    /// assert!(span.eq(&span));
+    /// ```
     #[cfg(procmacro2_semver_exempt)]
     #[cfg_attr(docsrs, doc(cfg(procmacro2_semver_exempt)))]
     pub fn eq(&self, other: &Span) -> bool {
