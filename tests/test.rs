@@ -470,6 +470,11 @@ fn literal_suffix() {
     assert_eq!(token_count("'c'_s"), 1);
     assert_eq!(token_count("b\"\"__"), 1);
     assert_eq!(token_count("c\"\"__"), 1);
+    assert_eq!(token_count("0x1..2"), 4);
+    assert_eq!(token_count("0x1.f"), 3);
+    assert_eq!(token_count("0x1._0"), 3);
+    assert_eq!(token_count("0x1 .0"), 3);
+    assert_eq!(token_count("0b1u8.0"), 3);
 }
 
 #[test]
@@ -697,6 +702,11 @@ fn fail() {
     fail("b\"s\"_");
     fail("c\"s\"_");
     fail("b's'_");
+    fail("0b101.010");
+    fail("0o123.45");
+    fail("0x567.89");
+    fail("0x1.");
+    fail("0x1.+1");
 }
 
 #[cfg(span_locations)]

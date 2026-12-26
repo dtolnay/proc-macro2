@@ -862,10 +862,21 @@ fn digits(mut input: Cursor) -> Result<Cursor, Reject> {
         empty = false;
     }
     if empty {
-        Err(Reject)
-    } else {
-        Ok(input.advance(len))
+        return Err(Reject);
     }
+
+    let rest = input.advance(len);
+    if base != 10 {
+        let mut chars = rest.chars();
+        if chars.next() == Some('.')
+            && !chars
+                .next()
+                .is_some_and(|ch| ch == '.' || is_ident_start(ch))
+        {
+            return Err(Reject);
+        }
+    }
+    Ok(rest)
 }
 
 fn punct(input: Cursor) -> PResult<Punct> {
