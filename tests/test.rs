@@ -633,8 +633,6 @@ fn lifetimes() {
 
 #[test]
 fn reserved_prefixed_tokens() {
-    // https://github.com/dtolnay/proc-macro2/issues/534
-    // https://doc.rust-lang.org/edition-guide/rust-2021/reserved-syntax.html
     for input in [
         "prefix#identifier",
         "prefix\"string\"",
@@ -657,8 +655,6 @@ fn reserved_prefixed_tokens() {
         }
     }
 
-    // Whitespace separates the prefix from the following token; raw
-    // identifiers and builtin literal prefixes are not reserved.
     for input in [
         "prefix #identifier",
         "prefix \"string\"",

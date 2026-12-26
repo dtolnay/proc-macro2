@@ -286,16 +286,20 @@ fn ident(input: Cursor) -> PResult<crate::Ident> {
     .iter()
     .any(|prefix| input.starts_with(prefix))
     {
+        return Err(Reject);
+    }
+
+    let (rest, ident) = ident_any(input)?;
+
+    if !input.starts_with("r#") && matches!(rest.chars().next(), Some('#' | '"' | '\'')) {
+        // The following are reserved syntax since Rust 2021:
+        //   any_identifier#
+        //   any_identifier"..."
+        //   any_identifier'...'
+        // https://doc.rust-lang.org/edition-guide/rust-2021/reserved-syntax.html
         Err(Reject)
     } else {
-        let (rest, ident) = ident_any(input)?;
-        // A prefix is an identifier immediately followed by #, ", or ' (unless
-        // it is a raw identifier), reserved since Rust 2021.
-        if !input.starts_with("r#") && matches!(rest.chars().next(), Some('#' | '"' | '\'')) {
-            Err(Reject)
-        } else {
-            Ok((rest, ident))
-        }
+        Ok((rest, ident))
     }
 }
 
