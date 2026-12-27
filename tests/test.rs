@@ -893,6 +893,8 @@ fn forced_keyword() {
         wrong => panic!("wrong token {:?}", wrong),
     }
     assert!(tts.next().is_none());
+
+    assert_eq!(token_count("k#offset_of#suffix"), 3);
 }
 
 #[test]
