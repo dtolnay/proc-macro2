@@ -13,6 +13,10 @@ use std::ffi::CStr;
 use std::iter;
 use std::str::{self, FromStr};
 
+fn token_count(p: &str) -> usize {
+    p.parse::<TokenStream>().unwrap().into_iter().count()
+}
+
 #[test]
 fn idents() {
     assert_eq!(
@@ -438,10 +442,6 @@ fn literal_float() {
 
 #[test]
 fn literal_suffix() {
-    fn token_count(p: &str) -> usize {
-        p.parse::<TokenStream>().unwrap().into_iter().count()
-    }
-
     assert_eq!(token_count("999u256"), 1);
     assert_eq!(token_count("999r#u256"), 3);
     assert_eq!(token_count("1."), 1);
