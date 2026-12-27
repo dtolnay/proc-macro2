@@ -274,8 +274,195 @@ impl Display for TokenStream {
 
 impl Debug for TokenStream {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str("TokenStream ")?;
-        f.debug_list().entries(self.clone()).finish()
+        debug_format(f, DebugRoot::Stream(self))
+    }
+}
+
+enum DebugRoot<'a> {
+    Stream(&'a TokenStream),
+    Group(&'a Group),
+}
+
+enum DebugFrame<'a> {
+    Stream {
+        iter: core::slice::Iter<'a, TokenTree>,
+        indent: usize,
+        first: bool,
+    },
+    GroupEnd {
+        span: Span,
+        indent: usize,
+    },
+}
+
+struct DebugPrinter<'a, 'b, 't> {
+    formatter: &'a mut fmt::Formatter<'b>,
+    stack: Vec<DebugFrame<'t>>,
+    pretty: bool,
+}
+
+fn debug_format(formatter: &mut fmt::Formatter, root: DebugRoot) -> fmt::Result {
+    let pretty = formatter.alternate();
+    let mut printer = DebugPrinter {
+        formatter,
+        stack: Vec::new(),
+        pretty,
+    };
+    match root {
+        DebugRoot::Stream(stream) => printer.stream(stream, 0)?,
+        DebugRoot::Group(group) => printer.group(group, 0)?,
+    }
+    printer.finish()
+}
+
+impl<'t> DebugPrinter<'_, '_, 't> {
+    fn indent(&mut self, indent: usize) -> fmt::Result {
+        for _ in 0..indent {
+            self.formatter.write_str("    ")?;
+        }
+        Ok(())
+    }
+
+    fn stream(&mut self, stream: &'t TokenStream, indent: usize) -> fmt::Result {
+        self.formatter.write_str("TokenStream [")?;
+        if stream.inner.is_empty() {
+            self.formatter.write_str("]")
+        } else {
+            if self.pretty {
+                self.formatter.write_str("\n")?;
+            }
+            self.stack.push(DebugFrame::Stream {
+                iter: stream.inner.iter(),
+                indent: indent + 1,
+                first: true,
+            });
+            Ok(())
+        }
+    }
+
+    fn group(&mut self, group: &'t Group, indent: usize) -> fmt::Result {
+        self.formatter
+            .write_str(if self.pretty { "Group {\n" } else { "Group { " })?;
+        if self.pretty {
+            self.indent(indent + 1)?;
+        }
+        write!(self.formatter, "delimiter: {:?},", group.delimiter)?;
+        self.formatter
+            .write_str(if self.pretty { "\n" } else { " " })?;
+        if self.pretty {
+            self.indent(indent + 1)?;
+        }
+        self.formatter.write_str("stream: ")?;
+        self.stack.push(DebugFrame::GroupEnd {
+            span: group.span,
+            indent,
+        });
+        self.stream(&group.stream, indent + 1)
+    }
+
+    fn token(&mut self, token: &'t TokenTree, indent: usize) -> fmt::Result {
+        if let TokenTree::Group(group) = token {
+            #[cfg(wrap_proc_macro)]
+            match &group.inner {
+                imp::Group::Fallback(group) => return self.group(group, indent),
+                imp::Group::Compiler(_) => {}
+            }
+            #[cfg(not(wrap_proc_macro))]
+            return self.group(&group.inner, indent);
+        }
+
+        if self.pretty {
+            let mut writer = DebugIndent {
+                formatter: self.formatter,
+                indent,
+                line_start: false,
+            };
+            write!(writer, "{:#?}", token)
+        } else {
+            Debug::fmt(token, self.formatter)
+        }
+    }
+
+    fn finish(mut self) -> fmt::Result {
+        while let Some(frame) = self.stack.pop() {
+            match frame {
+                DebugFrame::Stream {
+                    mut iter,
+                    indent,
+                    first,
+                } => match iter.next() {
+                    Some(token) => {
+                        if !first {
+                            self.formatter
+                                .write_str(if self.pretty { ",\n" } else { ", " })?;
+                        }
+                        if self.pretty {
+                            self.indent(indent)?;
+                        }
+                        self.stack.push(DebugFrame::Stream {
+                            iter,
+                            indent,
+                            first: false,
+                        });
+                        self.token(token, indent)?;
+                    }
+                    None => {
+                        if self.pretty {
+                            self.formatter.write_str(",\n")?;
+                            self.indent(indent - 1)?;
+                        }
+                        self.formatter.write_str("]")?;
+                    }
+                },
+                DebugFrame::GroupEnd { span, indent } => {
+                    #[cfg(span_locations)]
+                    let has_span = !span.is_call_site();
+                    #[cfg(not(span_locations))]
+                    let has_span = false;
+                    if self.pretty {
+                        self.formatter.write_str(",\n")?;
+                    }
+                    if has_span {
+                        if self.pretty {
+                            self.indent(indent + 1)?;
+                        } else {
+                            self.formatter.write_str(", ")?;
+                        }
+                        write!(self.formatter, "span: {:?}", span)?;
+                        if self.pretty {
+                            self.formatter.write_str(",\n")?;
+                        }
+                    }
+                    if self.pretty {
+                        self.indent(indent)?;
+                    }
+                    self.formatter
+                        .write_str(if self.pretty { "}" } else { " }" })?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+struct DebugIndent<'a, 'b> {
+    formatter: &'a mut fmt::Formatter<'b>,
+    indent: usize,
+    line_start: bool,
+}
+
+impl Write for DebugIndent<'_, '_> {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        for part in text.split_inclusive('\n') {
+            if self.line_start {
+                for _ in 0..self.indent {
+                    self.formatter.write_str("    ")?;
+                }
+            }
+            self.formatter.write_str(part)?;
+            self.line_start = part.ends_with('\n');
+        }
+        Ok(())
     }
 }
 
@@ -813,11 +1000,7 @@ impl Display for Group {
 
 impl Debug for Group {
     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
-        let mut debug = fmt.debug_struct("Group");
-        debug.field("delimiter", &self.delimiter);
-        debug.field("stream", &self.stream);
-        debug_span_field_if_nontrivial(&mut debug, self.span);
-        debug.finish()
+        debug_format(fmt, DebugRoot::Group(self))
     }
 }
 
