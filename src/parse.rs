@@ -897,9 +897,11 @@ fn digits(mut input: Cursor) -> Result<Cursor, Reject> {
 fn punct(input: Cursor) -> PResult<Punct> {
     let (rest, ch) = punct_char(input)?;
     if ch == '\'' {
+        if rest.starts_with("k#") {
+            return Err(Reject);
+        }
         let (after_lifetime, _ident) = ident_any(rest)?;
         if after_lifetime.starts_with_char('\'')
-            || rest.starts_with("k#")
             || (after_lifetime.starts_with_char('#') && !rest.starts_with("r#"))
         {
             Err(Reject)
