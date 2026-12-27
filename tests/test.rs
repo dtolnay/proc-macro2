@@ -768,6 +768,8 @@ fn fail() {
     fail("0x1.");
     fail("0x1.+1");
     fail("'k#static");
+    fail("k#");
+    fail("k#0");
 }
 
 #[cfg(span_locations)]
