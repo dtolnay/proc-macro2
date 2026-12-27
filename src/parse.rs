@@ -291,7 +291,10 @@ fn ident(input: Cursor) -> PResult<crate::Ident> {
 
     let (rest, ident) = ident_any(input)?;
 
-    if !input.starts_with("r#") && matches!(rest.chars().next(), Some('#' | '"' | '\'')) {
+    if !input.starts_with("r#")
+        && !input.starts_with("k#")
+        && matches!(rest.chars().next(), Some('#' | '"' | '\''))
+    {
         // The following are reserved syntax since Rust 2021:
         //   any_identifier#
         //   any_identifier"..."
