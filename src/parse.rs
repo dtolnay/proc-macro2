@@ -305,7 +305,7 @@ fn ident(input: Cursor) -> PResult<crate::Ident> {
 
 fn ident_any(input: Cursor) -> PResult<crate::Ident> {
     let raw = input.starts_with("r#");
-    let keyword = input.starts_with("k#") && input.advance(2).starts_with_fn(is_ident_start);
+    let keyword = input.starts_with("k#");
     let rest = input.advance(((raw || keyword) as usize) << 1);
 
     let (rest, sym) = ident_not_raw(rest)?;
