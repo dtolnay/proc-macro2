@@ -933,20 +933,22 @@ impl Debug for Punct {
 /// }
 /// ```
 ///
-/// An ident can be interpolated into a token stream using the `quote!` macro.
+/// An ident can be interpolated into a token stream using the `quote!` macro,
+/// and `quote::format_ident!` can construct a new identifier from it. Unlike
+/// `format!`, `format_ident!` strips an interpolated `Ident`'s `r#` prefix.
 ///
 /// ```
 /// use proc_macro2::{Ident, Span};
-/// use quote::quote;
+/// use quote::{format_ident, quote};
 ///
 /// fn main() {
-///     let ident = Ident::new("demo", Span::call_site());
+///     let ident = Ident::new_raw("demo", Span::call_site());
 ///
 ///     // Create a variable binding whose name is this ident.
 ///     let expanded = quote! { let #ident = 10; };
 ///
 ///     // Create a variable binding with a slightly different name.
-///     let temp_ident = Ident::new(&format!("new_{}", ident), Span::call_site());
+///     let temp_ident = format_ident!("new_{}", ident, span = Span::call_site());
 ///     let expanded = quote! { let #temp_ident = 10; };
 /// }
 /// ```
@@ -991,6 +993,8 @@ impl Ident {
     ///
     /// The `string` argument must be a valid identifier permitted by the
     /// language, otherwise the function will panic.
+    /// For a raw identifier, use `Ident::new_raw("type", span)` (without the
+    /// `r#` prefix in the argument).
     ///
     /// Note that `span`, currently in rustc, configures the hygiene information
     /// for this identifier.
