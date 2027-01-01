@@ -781,40 +781,21 @@ fn float_digits(input: Cursor) -> Result<Cursor, Reject> {
     }
 
     if has_exp {
-        let token_before_exp = if has_dot {
-            Ok(input.advance(len - 1))
-        } else {
-            Err(Reject)
-        };
-        let mut has_sign = false;
+        if matches!(chars.peek(), Some('+' | '-')) {
+            chars.next();
+            len += 1;
+        }
         let mut has_exp_value = false;
-        while let Some(&ch) = chars.peek() {
+        for ch in chars {
             match ch {
-                '+' | '-' => {
-                    if has_exp_value {
-                        break;
-                    }
-                    if has_sign {
-                        return token_before_exp;
-                    }
-                    chars.next();
-                    len += 1;
-                    has_sign = true;
-                }
-                '0'..='9' => {
-                    chars.next();
-                    len += 1;
-                    has_exp_value = true;
-                }
-                '_' => {
-                    chars.next();
-                    len += 1;
-                }
+                '0'..='9' => has_exp_value = true,
+                '_' => {}
                 _ => break,
             }
+            len += 1;
         }
         if !has_exp_value {
-            return token_before_exp;
+            return Err(Reject);
         }
     }
 
@@ -824,6 +805,9 @@ fn float_digits(input: Cursor) -> Result<Cursor, Reject> {
 fn int(input: Cursor) -> Result<Cursor, Reject> {
     let mut rest = digits(input)?;
     if let Some(ch) = rest.chars().next() {
+        if matches!(ch, 'e' | 'E') {
+            return Err(Reject);
+        }
         if is_ident_start(ch) {
             rest = ident_not_raw(rest)?.0;
         }
